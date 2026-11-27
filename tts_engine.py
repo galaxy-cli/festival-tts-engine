@@ -84,19 +84,27 @@ def fade_wav(src: Path, dst: Path, fade_in_ms: float = 10.0, fade_out_ms: float 
 
 def synth_one(text: str, out_wav: Path, stretch: float = 0.7) -> bool:
     raw_wav = out_wav.with_suffix(".raw.wav")
+    completed = False
     try:
         res = subprocess.run(
             ["text2wave", "-eval", f"(Parameter.set 'Duration_Stretch {stretch})", "-o", str(raw_wav)],
             input=text + "\n",
             text=True,
             capture_output=True,
+            start_new_session=True,
         )
         if res.returncode != 0 or not raw_wav.exists() or raw_wav.stat().st_size == 0:
             return False
         fade_wav(raw_wav, out_wav)
-        return out_wav.exists() and out_wav.stat().st_size > 0
+        completed = out_wav.exists() and out_wav.stat().st_size > 0
+        return completed
+    except KeyboardInterrupt:
+        out_wav.unlink(missing_ok=True)
+        raise
     finally:
         raw_wav.unlink(missing_ok=True)
+        if not completed:
+            out_wav.unlink(missing_ok=True)
 
 
 def synth_with_fallback(text: str, base_path: Path, stretch: float) -> list[Path]:
@@ -144,8 +152,22 @@ def main() -> int:
             produced_any = True
             print(f"WAV\t{generated}", flush=True)
 
-    return 0 if produced_any else 1
+    try:
+            for kind, val in chunk_text(raw_text):
+                if kind == "PAUSE":
+                    if args.include_pauses and produced_any:
+                        print(f"PAUSE\t{val}", flush=True)
+                    continue
 
+                wav_path = work_dir / f"seg_{seq:04d}.wav"
+                seq += 1
+                for generated in synth_with_fallback(val, wav_path, args.stretch):
+                    produced_any = True
+                    print(f"WAV\t{generated}", flush=True)
+        except KeyboardInterrupt:
+            return 130
+
+        return 0 if produced_any else 1
 
 if __name__ == "__main__":
     sys.exit(main())
