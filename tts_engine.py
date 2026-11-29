@@ -140,34 +140,22 @@ def main() -> int:
 
     seq = 0
     produced_any = False
-    for kind, val in chunk_text(raw_text):
-        if kind == "PAUSE":
-            if args.include_pauses and produced_any:
-                print(f"PAUSE\t{val}", flush=True)
-            continue
-
-        wav_path = work_dir / f"seg_{seq:04d}.wav"
-        seq += 1
-        for generated in synth_with_fallback(val, wav_path, args.stretch):
-            produced_any = True
-            print(f"WAV\t{generated}", flush=True)
-
     try:
-            for kind, val in chunk_text(raw_text):
-                if kind == "PAUSE":
-                    if args.include_pauses and produced_any:
-                        print(f"PAUSE\t{val}", flush=True)
-                    continue
+        for kind, val in chunk_text(raw_text):
+            if kind == "PAUSE":
+                if args.include_pauses and produced_any:
+                    print(f"PAUSE\t{val}", flush=True)
+                continue
 
-                wav_path = work_dir / f"seg_{seq:04d}.wav"
-                seq += 1
-                for generated in synth_with_fallback(val, wav_path, args.stretch):
-                    produced_any = True
-                    print(f"WAV\t{generated}", flush=True)
-        except KeyboardInterrupt:
-            return 130
+            wav_path = work_dir / f"seg_{seq:04d}.wav"
+            seq += 1
+            for generated in synth_with_fallback(val, wav_path, args.stretch):
+                produced_any = True
+                print(f"WAV\t{generated}", flush=True)
+    except KeyboardInterrupt:
+        return 130
 
-        return 0 if produced_any else 1
+    return 0 if produced_any else 1
 
 if __name__ == "__main__":
     sys.exit(main())
